@@ -2,7 +2,7 @@
 //! forwarded to the running GUI via the control socket (see `ipc`).
 
 use crate::ipc;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::io::{BufRead, Write};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -117,10 +117,22 @@ fn send(out: &Out, msg: Value) {
 }
 
 fn call_tool(name: &str, args: &Value) -> Value {
-    let mut req = if args.is_object() { args.clone() } else { json!({}) };
+    let mut req = if args.is_object() {
+        args.clone()
+    } else {
+        json!({})
+    };
     req["cmd"] = json!(name);
-    let known = tools().as_array().unwrap().iter().any(|t| t["name"] == name);
-    let result = if known { ipc::call(&req) } else { Err(format!("unknown tool '{name}'")) };
+    let known = tools()
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|t| t["name"] == name);
+    let result = if known {
+        ipc::call(&req)
+    } else {
+        Err(format!("unknown tool '{name}'"))
+    };
     match result {
         Ok(v) => json!({
             "content": [{ "type": "text", "text": serde_json::to_string_pretty(&v).unwrap() }],
@@ -139,7 +151,10 @@ pub fn run() {
             continue;
         }
         let Ok(msg) = serde_json::from_str::<Value>(&line) else {
-            send(&out, json!({ "jsonrpc": "2.0", "id": null, "error": { "code": -32700, "message": "parse error" } }));
+            send(
+                &out,
+                json!({ "jsonrpc": "2.0", "id": null, "error": { "code": -32700, "message": "parse error" } }),
+            );
             continue;
         };
         let id = msg.get("id").cloned();
@@ -149,22 +164,31 @@ pub fn run() {
         match method.as_str() {
             "initialize" => {
                 let version = params["protocolVersion"].as_str().unwrap_or("2025-06-18");
-                send(&out, json!({ "jsonrpc": "2.0", "id": id, "result": {
-                    "protocolVersion": version,
-                    "capabilities": { "tools": {} },
-                    "serverInfo": { "name": "blind-calipers", "version": env!("CARGO_PKG_VERSION") },
-                    "instructions": INSTRUCTIONS,
-                }}));
+                send(
+                    &out,
+                    json!({ "jsonrpc": "2.0", "id": id, "result": {
+                        "protocolVersion": version,
+                        "capabilities": { "tools": {} },
+                        "serverInfo": { "name": "blind-calipers", "version": env!("CARGO_PKG_VERSION") },
+                        "instructions": INSTRUCTIONS,
+                    }}),
+                );
             }
             "ping" => send(&out, json!({ "jsonrpc": "2.0", "id": id, "result": {} })),
-            "tools/list" => send(&out, json!({ "jsonrpc": "2.0", "id": id, "result": { "tools": tools() } })),
+            "tools/list" => send(
+                &out,
+                json!({ "jsonrpc": "2.0", "id": id, "result": { "tools": tools() } }),
+            ),
             "tools/call" => {
                 // Run on a thread: request_measurement can block for minutes.
                 let out = out.clone();
                 thread::spawn(move || {
                     let name = params["name"].as_str().unwrap_or("");
                     let result = call_tool(name, &params["arguments"]);
-                    send(&out, json!({ "jsonrpc": "2.0", "id": id, "result": result }));
+                    send(
+                        &out,
+                        json!({ "jsonrpc": "2.0", "id": id, "result": result }),
+                    );
                 });
             }
             "notifications/cancelled" => {
@@ -176,8 +200,11 @@ pub fn run() {
             m if m.starts_with("notifications/") => {}
             _ => {
                 if id.is_some() {
-                    send(&out, json!({ "jsonrpc": "2.0", "id": id,
-                        "error": { "code": -32601, "message": format!("method not found: {method}") } }));
+                    send(
+                        &out,
+                        json!({ "jsonrpc": "2.0", "id": id,
+                        "error": { "code": -32601, "message": format!("method not found: {method}") } }),
+                    );
                 }
             }
         }

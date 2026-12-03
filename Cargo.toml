@@ -2,6 +2,13 @@
 name = "blind-calipers"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.88"
+description = "Large-text accessibility display and MCP server for Bluetooth HID digital calipers on Linux"
+license = "MIT"
+repository = "https://github.com/JPDoesDev/Blind-Calipers"
+readme = "README.md"
+keywords = ["calipers", "accessibility", "mcp", "bluetooth", "evdev"]
+categories = ["accessibility", "command-line-utilities", "hardware-support"]
 
 [dependencies]
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
@@ -9,3 +16,7 @@ eframe = "0.37.0"
 evdev = "0.13.2"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
+
+[profile.release]
+strip = true
+lto = "thin"

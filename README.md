@@ -1,5 +1,8 @@
 # Blind Calipers
 
+[![CI](https://github.com/JPDoesDev/Blind-Calipers/actions/workflows/ci.yml/badge.svg)](https://github.com/JPDoesDev/Blind-Calipers/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 An accessibility tool for Bluetooth digital calipers on Linux. It shows the last
 reading in very large white-on-black text with a whole-second "Reading Age"
 counter, keeps live averages, saves named averages, and exposes everything to
@@ -186,3 +189,21 @@ Notes for AI agents:
 - **MCP tool says the app did not start**: The MCP client isn't running in a
   graphical session (no `WAYLAND_DISPLAY`/`DISPLAY`). Start the app from the
   menu first.
+
+## Development
+
+```bash
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+cargo build --release
+```
+
+CI runs these on every push and pull request. `CLAUDE.md` has an architecture
+overview for contributors (human or AI). Issues and pull requests are welcome,
+especially reports of caliper models that do or don't work, along with the
+output of `blind-calipers --debug`.
+
+## License
+
+[MIT](LICENSE)

@@ -19,13 +19,28 @@ pub struct App {
 
 impl App {
     pub fn new(state: Shared) -> Self {
-        Self { state, save_dialog: None, export_dialog: None }
+        Self {
+            state,
+            save_dialog: None,
+            export_dialog: None,
+        }
     }
 }
 
 /// High-contrast button: white outline on black, or inverted when `active`.
-fn big_button(ui: &mut egui::Ui, text: &str, size: f32, active: bool, enabled: bool, width: f32) -> egui::Response {
-    let (fg, bg) = if active { (BLACK, WHITE) } else { (WHITE, BLACK) };
+fn big_button(
+    ui: &mut egui::Ui,
+    text: &str,
+    size: f32,
+    active: bool,
+    enabled: bool,
+    width: f32,
+) -> egui::Response {
+    let (fg, bg) = if active {
+        (BLACK, WHITE)
+    } else {
+        (WHITE, BLACK)
+    };
     ui.add_enabled(
         enabled,
         egui::Button::new(egui::RichText::new(text).size(size).color(fg).strong())
@@ -41,10 +56,22 @@ fn txt(s: impl Into<String>, size: f32) -> egui::RichText {
 
 /// A modal with a title, one text field and OK/Cancel. Returns
 /// Some(true) on confirm, Some(false) on cancel, None while still open.
-fn text_prompt(ctx: &egui::Context, id: &str, title: &str, ok: &str, value: &mut String, label: f32) -> Option<bool> {
+fn text_prompt(
+    ctx: &egui::Context,
+    id: &str,
+    title: &str,
+    ok: &str,
+    value: &mut String,
+    label: f32,
+) -> Option<bool> {
     let mut done = None;
     let resp = egui::Modal::new(egui::Id::unique(id))
-        .frame(egui::Frame::NONE.fill(BLACK).stroke(egui::Stroke::new(3.0, WHITE)).inner_margin(24.0))
+        .frame(
+            egui::Frame::NONE
+                .fill(BLACK)
+                .stroke(egui::Stroke::new(3.0, WHITE))
+                .inner_margin(24.0),
+        )
         .backdrop_color(egui::Color32::from_black_alpha(200))
         .show(ctx, |ui| {
             ui.set_width(label * 22.0);
@@ -60,7 +87,10 @@ fn text_prompt(ctx: &egui::Context, id: &str, title: &str, ok: &str, value: &mut
             if !edit.has_focus() && !edit.lost_focus() {
                 edit.request_focus();
             }
-            if edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) && !value.trim().is_empty() {
+            if edit.lost_focus()
+                && ui.input(|i| i.key_pressed(egui::Key::Enter))
+                && !value.trim().is_empty()
+            {
                 done = Some(true);
             }
             ui.add_space(16.0);
@@ -84,7 +114,14 @@ fn text_prompt(ctx: &egui::Context, id: &str, title: &str, ok: &str, value: &mut
 impl App {
     fn dialogs(&mut self, ctx: &egui::Context, label: f32) {
         if let Some(mut name) = self.save_dialog.take() {
-            match text_prompt(ctx, "save_dialog", "Save average as:", "Save", &mut name, label) {
+            match text_prompt(
+                ctx,
+                "save_dialog",
+                "Save average as:",
+                "Save",
+                &mut name,
+                label,
+            ) {
                 Some(true) => {
                     let mut s = self.state.lock().unwrap();
                     let name = name.trim().to_string();
@@ -97,7 +134,14 @@ impl App {
             }
         }
         if let Some(mut path) = self.export_dialog.take() {
-            match text_prompt(ctx, "export_dialog", "Export all saved averages to:", "Export", &mut path, label) {
+            match text_prompt(
+                ctx,
+                "export_dialog",
+                "Export all saved averages to:",
+                "Export",
+                &mut path,
+                label,
+            ) {
                 Some(true) => {
                     let mut s = self.state.lock().unwrap();
                     let msg = match state::export_saved(&s.saved, &state::expand_path(&path)) {
@@ -116,7 +160,20 @@ impl App {
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
-        let (reading, age, connected, status, averaging, history, avg, decimals, editing, saved, request, notice) = {
+        let (
+            reading,
+            age,
+            connected,
+            status,
+            averaging,
+            history,
+            avg,
+            decimals,
+            editing,
+            saved,
+            request,
+            notice,
+        ) = {
             let s = self.state.lock().unwrap();
             (
                 s.reading.clone(),
@@ -128,9 +185,18 @@ impl eframe::App for App {
                 s.average(),
                 s.decimals(),
                 s.editing.clone(),
-                s.saved.iter().map(|x| (x.name.clone(), x.average, x.decimals, x.readings.len())).collect::<Vec<_>>(),
-                s.request.as_ref().filter(|r| !r.cancelled).map(|r| (r.prompt.clone(), r.collected.len(), r.count)),
-                s.notice.as_ref().filter(|(_, t)| t.elapsed().as_secs() < NOTICE_SECS).map(|(m, _)| m.clone()),
+                s.saved
+                    .iter()
+                    .map(|x| (x.name.clone(), x.average, x.decimals, x.readings.len()))
+                    .collect::<Vec<_>>(),
+                s.request
+                    .as_ref()
+                    .filter(|r| !r.cancelled)
+                    .map(|r| (r.prompt.clone(), r.collected.len(), r.count)),
+                s.notice
+                    .as_ref()
+                    .filter(|(_, t)| t.elapsed().as_secs() < NOTICE_SECS)
+                    .map(|(m, _)| m.clone()),
             )
         };
         let mut label_size = 20.0;
@@ -140,17 +206,32 @@ impl eframe::App for App {
             let full = ui.available_rect_before_wrap();
             let gap = 24.0;
             let right_w = full.width() / 3.0;
-            let left = egui::Rect::from_min_max(full.min, egui::pos2(full.max.x - right_w - gap, full.max.y));
-            let right = egui::Rect::from_min_max(egui::pos2(full.max.x - right_w, full.min.y), full.max);
+            let left = egui::Rect::from_min_max(
+                full.min,
+                egui::pos2(full.max.x - right_w - gap, full.max.y),
+            );
+            let right =
+                egui::Rect::from_min_max(egui::pos2(full.max.x - right_w, full.min.y), full.max);
             // Right column: top two thirds = live averaging, bottom third = saved list.
             let split_y = right.min.y + right.height() * 2.0 / 3.0;
-            let right_top = egui::Rect::from_min_max(right.min, egui::pos2(right.max.x, split_y - gap / 2.0));
-            let right_bot = egui::Rect::from_min_max(egui::pos2(right.min.x, split_y + gap / 2.0), right.max);
+            let right_top =
+                egui::Rect::from_min_max(right.min, egui::pos2(right.max.x, split_y - gap / 2.0));
+            let right_bot =
+                egui::Rect::from_min_max(egui::pos2(right.min.x, split_y + gap / 2.0), right.max);
 
             let stroke = egui::Stroke::new(2.0, WHITE);
             let x = full.max.x - right_w - gap / 2.0;
-            ui.painter().line_segment([egui::pos2(x, full.min.y), egui::pos2(x, full.max.y)], stroke);
-            ui.painter().line_segment([egui::pos2(right.min.x, split_y), egui::pos2(right.max.x, split_y)], stroke);
+            ui.painter().line_segment(
+                [egui::pos2(x, full.min.y), egui::pos2(x, full.max.y)],
+                stroke,
+            );
+            ui.painter().line_segment(
+                [
+                    egui::pos2(right.min.x, split_y),
+                    egui::pos2(right.max.x, split_y),
+                ],
+                stroke,
+            );
 
             // ---- Left: last reading, always ----
             ui.scope_builder(egui::UiBuilder::new().max_rect(left), |ui| {
@@ -168,32 +249,46 @@ impl eframe::App for App {
                     };
                     ui.label(txt(age_text, mid));
                     ui.add_space(mid * 0.6);
-                    let status = if connected { status } else { format!("⚠ {status}") };
+                    let status = if connected {
+                        status
+                    } else {
+                        format!("⚠ {status}")
+                    };
                     ui.label(txt(status, small));
 
                     // Measurement requested by an AI over MCP: inverted box, hard to miss.
                     if let Some((prompt, got, want)) = request {
                         ui.add_space(mid * 0.6);
-                        egui::Frame::NONE.fill(WHITE).inner_margin(16.0).show(ui, |ui| {
-                            ui.set_width(left.width() - 32.0);
-                            let dark = |s: String, size: f32| egui::RichText::new(s).size(size).color(BLACK);
-                            ui.label(dark("MEASURE:".into(), small).strong());
-                            ui.label(dark(prompt, mid).strong());
-                            if want > 1 {
-                                ui.label(dark(format!("Reading {} of {want}", got + 1), small));
-                            }
-                            ui.add_space(8.0);
-                            let skip = ui.add(
-                                egui::Button::new(egui::RichText::new("Skip").size(small).color(WHITE).strong())
+                        egui::Frame::NONE
+                            .fill(WHITE)
+                            .inner_margin(16.0)
+                            .show(ui, |ui| {
+                                ui.set_width(left.width() - 32.0);
+                                let dark = |s: String, size: f32| {
+                                    egui::RichText::new(s).size(size).color(BLACK)
+                                };
+                                ui.label(dark("MEASURE:".into(), small).strong());
+                                ui.label(dark(prompt, mid).strong());
+                                if want > 1 {
+                                    ui.label(dark(format!("Reading {} of {want}", got + 1), small));
+                                }
+                                ui.add_space(8.0);
+                                let skip = ui.add(
+                                    egui::Button::new(
+                                        egui::RichText::new("Skip")
+                                            .size(small)
+                                            .color(WHITE)
+                                            .strong(),
+                                    )
                                     .fill(BLACK)
                                     .min_size(egui::vec2(small * 6.0, small * 1.8)),
-                            );
-                            if skip.clicked() {
-                                if let Some(r) = self.state.lock().unwrap().request.as_mut() {
+                                );
+                                if skip.clicked()
+                                    && let Some(r) = self.state.lock().unwrap().request.as_mut()
+                                {
                                     r.cancelled = true;
                                 }
-                            }
-                        });
+                            });
                     }
                 });
             });
@@ -216,9 +311,15 @@ impl eframe::App for App {
                             ui.label(txt(text, avg_size).strong());
                             let n = history.len();
                             let state_txt = if averaging { "recording" } else { "stopped" };
-                            let editing = editing.as_deref().map(|e| format!(" · {e}")).unwrap_or_default();
+                            let editing = editing
+                                .as_deref()
+                                .map(|e| format!(" · {e}"))
+                                .unwrap_or_default();
                             ui.label(txt(
-                                format!("{n} reading{} · {state_txt}{editing}", if n == 1 { "" } else { "s" }),
+                                format!(
+                                    "{n} reading{} · {state_txt}{editing}",
+                                    if n == 1 { "" } else { "s" }
+                                ),
                                 label * 0.7,
                             ));
                         });
@@ -292,8 +393,11 @@ impl eframe::App for App {
                             for (name, average, d, n) in saved.iter().rev() {
                                 let d = *d;
                                 let row = ui.add(
-                                    egui::Label::new(txt(format!("{name}:  {average:.d$}  ({n})"), label))
-                                        .sense(egui::Sense::click()),
+                                    egui::Label::new(txt(
+                                        format!("{name}:  {average:.d$}  ({n})"),
+                                        label,
+                                    ))
+                                    .sense(egui::Sense::click()),
                                 );
                                 row.context_menu(|ui| {
                                     if ui.button(txt("Edit", label)).clicked() {

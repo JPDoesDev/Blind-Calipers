@@ -38,7 +38,11 @@ struct Config {
 }
 
 fn parse_args() -> Config {
-    let mut cfg = Config { matcher: DEFAULT_MATCH.into(), grab: true, debug: false };
+    let mut cfg = Config {
+        matcher: DEFAULT_MATCH.into(),
+        grab: true,
+        debug: false,
+    };
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         match a.as_str() {
@@ -46,7 +50,9 @@ fn parse_args() -> Config {
             "--no-grab" => cfg.grab = false,
             "--debug" => cfg.debug = true,
             "-h" | "--help" => {
-                println!("blind-calipers [--device <name-or-mac>] [--no-grab] [--debug]\nblind-calipers mcp     run the MCP server on stdio");
+                println!(
+                    "blind-calipers [--device <name-or-mac>] [--no-grab] [--debug]\nblind-calipers mcp     run the MCP server on stdio"
+                );
                 std::process::exit(0);
             }
             other => eprintln!("ignoring unknown argument {other}"),
@@ -57,14 +63,13 @@ fn parse_args() -> Config {
 
 fn find_device(matcher: &str) -> Option<Device> {
     let m = matcher.to_lowercase();
-    evdev::enumerate()
-        .map(|(_, d)| d)
-        .find(|d| {
-            let name = d.name().unwrap_or("").to_lowercase();
-            let uniq = d.unique_name().unwrap_or("").to_lowercase();
-            (name == m || uniq == m)
-                && d.supported_keys().is_some_and(|k| k.contains(KeyCode::KEY_ENTER))
-        })
+    evdev::enumerate().map(|(_, d)| d).find(|d| {
+        let name = d.name().unwrap_or("").to_lowercase();
+        let uniq = d.unique_name().unwrap_or("").to_lowercase();
+        (name == m || uniq == m)
+            && d.supported_keys()
+                .is_some_and(|k| k.contains(KeyCode::KEY_ENTER))
+    })
 }
 
 fn key_char(key: KeyCode, shift: bool) -> Option<char> {
@@ -89,6 +94,7 @@ fn key_char(key: KeyCode, shift: bool) -> Option<char> {
         K::KEY_SPACE => ' ',
         _ => {
             let letters = "abcdefghijklmnopqrstuvwxyz";
+            #[rustfmt::skip]
             let codes = [
                 K::KEY_A, K::KEY_B, K::KEY_C, K::KEY_D, K::KEY_E, K::KEY_F, K::KEY_G,
                 K::KEY_H, K::KEY_I, K::KEY_J, K::KEY_K, K::KEY_L, K::KEY_M, K::KEY_N,
@@ -129,17 +135,27 @@ fn commit(state: &Shared, ctx: &egui::Context, buf: &mut String, debug: bool) {
 fn reader_loop(cfg: Config, state: Shared, ctx: egui::Context) {
     loop {
         let Some(mut dev) = find_device(&cfg.matcher) else {
-            set_status(&state, &ctx, false, format!("Waiting for caliper \"{}\"…", cfg.matcher));
+            set_status(
+                &state,
+                &ctx,
+                false,
+                format!("Waiting for caliper \"{}\"…", cfg.matcher),
+            );
             thread::sleep(Duration::from_secs(1));
             continue;
         };
-        if cfg.grab {
-            if let Err(e) = dev.grab() {
-                eprintln!("could not grab device: {e}");
-            }
+        if cfg.grab
+            && let Err(e) = dev.grab()
+        {
+            eprintln!("could not grab device: {e}");
         }
         if cfg.debug {
-            eprintln!("opened {:?} ({:?}) at {:?}", dev.name(), dev.unique_name(), dev.physical_path());
+            eprintln!(
+                "opened {:?} ({:?}) at {:?}",
+                dev.name(),
+                dev.unique_name(),
+                dev.physical_path()
+            );
         }
         set_status(&state, &ctx, true, "Caliper connected".into());
 
@@ -155,7 +171,9 @@ fn reader_loop(cfg: Config, state: Shared, ctx: egui::Context) {
             match dev.fetch_events() {
                 Ok(events) => {
                     for ev in events {
-                        let EventSummary::Key(_, key, value) = ev.destructure() else { continue };
+                        let EventSummary::Key(_, key, value) = ev.destructure() else {
+                            continue;
+                        };
                         if cfg.debug {
                             eprintln!("key {key:?} value {value}");
                         }
@@ -190,7 +208,12 @@ fn reader_loop(cfg: Config, state: Shared, ctx: egui::Context) {
                 }
                 Err(e) => {
                     eprintln!("device lost: {e}");
-                    set_status(&state, &ctx, false, "Caliper disconnected — reconnecting…".into());
+                    set_status(
+                        &state,
+                        &ctx,
+                        false,
+                        "Caliper disconnected — reconnecting…".into(),
+                    );
                     break 'dev;
                 }
             }

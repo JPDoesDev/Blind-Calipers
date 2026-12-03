@@ -40,6 +40,7 @@ user-facing setup, usage and the MCP tool reference.
 
 ```bash
 cargo build --release
+cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test   # what CI runs
 ./install.sh                       # build, install ~/.local/bin, register MCP, Omarchy menu
 blind-calipers --debug             # watch raw key events from the caliper
 printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}' \

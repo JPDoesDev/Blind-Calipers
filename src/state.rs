@@ -4,7 +4,7 @@
 //! the caliper reader, the GUI, and the IPC server that backs the MCP tools.
 
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -67,8 +67,9 @@ pub fn decimals_of(readings: &[(String, f64)]) -> usize {
     readings
         .iter()
         .map(|(t, _)| {
-            t.split_once(['.', ','])
-                .map_or(0, |(_, f)| f.chars().take_while(|c| c.is_ascii_digit()).count())
+            t.split_once(['.', ',']).map_or(0, |(_, f)| {
+                f.chars().take_while(|c| c.is_ascii_digit()).count()
+            })
         })
         .max()
         .unwrap_or(0)
@@ -128,10 +129,11 @@ impl State {
             if self.averaging {
                 self.history.push((text.clone(), x));
             }
-            if let Some(r) = self.request.as_mut() {
-                if !r.cancelled && r.collected.len() < r.count {
-                    r.collected.push((text.clone(), x));
-                }
+            if let Some(r) = self.request.as_mut()
+                && !r.cancelled
+                && r.collected.len() < r.count
+            {
+                r.collected.push((text.clone(), x));
             }
         }
         self.reading = Some(text);
@@ -169,7 +171,9 @@ impl State {
 
     /// Restore a saved average into the active session and turn averaging on.
     pub fn restore(&mut self, name: &str) -> bool {
-        let Some(s) = self.saved.iter().find(|s| s.name == name).cloned() else { return false };
+        let Some(s) = self.saved.iter().find(|s| s.name == name).cloned() else {
+            return false;
+        };
         self.history = s.readings;
         self.averaging = true;
         self.editing = Some(s.name);
@@ -177,7 +181,9 @@ impl State {
     }
 
     pub fn delete(&mut self, name: &str) -> bool {
-        let Some(i) = self.saved.iter().position(|s| s.name == name) else { return false };
+        let Some(i) = self.saved.iter().position(|s| s.name == name) else {
+            return false;
+        };
         self.saved.remove(i);
         if self.editing.as_deref() == Some(name) {
             self.editing = None;
@@ -251,7 +257,10 @@ fn store_saved(saved: &[Saved]) {
 pub fn default_export_path() -> PathBuf {
     let docs = home().join("Documents");
     let dir = if docs.is_dir() { docs } else { home() };
-    dir.join(format!("calipers-export-{}.json", chrono::Local::now().format("%Y-%m-%d_%H%M%S")))
+    dir.join(format!(
+        "calipers-export-{}.json",
+        chrono::Local::now().format("%Y-%m-%d_%H%M%S")
+    ))
 }
 
 /// Expand a leading `~/` and make relative paths relative to $HOME.
@@ -284,4 +293,67 @@ pub fn export_saved(saved: &[Saved], path: &Path) -> Result<PathBuf, String> {
     let bytes = serde_json::to_vec_pretty(&doc).map_err(|e| e.to_string())?;
     write_atomic(&path, &bytes).map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn r(t: &str) -> (String, f64) {
+        (t.to_string(), parse_value(t).unwrap())
+    }
+
+    #[test]
+    fn parses_caliper_strings() {
+        assert_eq!(parse_value(" 1.5835"), Some(1.5835));
+        assert_eq!(parse_value("-0,12mm"), Some(-0.12));
+        assert_eq!(parse_value("+12.30"), Some(12.3));
+        assert_eq!(parse_value("abc"), None);
+    }
+
+    #[test]
+    fn decimals_is_the_maximum_used() {
+        assert_eq!(decimals_of(&[r("1.5"), r("1.250"), r("2")]), 3);
+        assert_eq!(decimals_of(&[r("0,12")]), 2);
+        assert_eq!(decimals_of(&[]), 0);
+    }
+
+    #[test]
+    fn stats_are_rounded_and_complete() {
+        let s = stats_json(&[r("1.1605"), r("1.1715")]);
+        assert_eq!(s["count"], 2);
+        assert_eq!(s["average"], 1.166);
+        assert_eq!(s["average_text"], "1.1660");
+        assert_eq!(s["min"], 1.1605);
+        assert_eq!(s["max"], 1.1715);
+        assert_eq!(s["spread"], 0.011);
+        assert_eq!(stats_json(&[])["count"], 0);
+    }
+
+    #[test]
+    fn readings_fill_history_and_request() {
+        let mut s = State::default();
+        s.commit_reading("1.00".into());
+        assert!(s.history.is_empty(), "averaging off: no history");
+
+        s.averaging = true;
+        s.request = Some(AiRequest {
+            id: 1,
+            prompt: "test".into(),
+            count: 1,
+            collected: vec![],
+            cancelled: false,
+        });
+        s.commit_reading("2.00".into());
+        s.commit_reading("3.00".into());
+        assert_eq!(s.average(), Some(2.5));
+        assert_eq!(s.request.as_ref().unwrap().collected.len(), 1);
+    }
+
+    #[test]
+    fn expands_home_relative_paths() {
+        assert_eq!(expand_path("~/a.json"), home().join("a.json"));
+        assert_eq!(expand_path("b.json"), home().join("b.json"));
+        assert_eq!(expand_path("/tmp/c.json"), PathBuf::from("/tmp/c.json"));
+    }
 }

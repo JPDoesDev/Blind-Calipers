@@ -2,9 +2,9 @@
 //! server process. Unix socket, one JSON request line → one JSON response line
 //! per connection.
 
-use crate::state::{self, saved_json, Shared};
+use crate::state::{self, Shared, saved_json};
 use eframe::egui;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::PathBuf;
@@ -61,7 +61,9 @@ fn handle_conn(conn: UnixStream, shared: Shared, ctx: egui::Context) {
 }
 
 fn str_arg<'a>(req: &'a Value, key: &str) -> Option<&'a str> {
-    req.get(key).and_then(Value::as_str).filter(|s| !s.trim().is_empty())
+    req.get(key)
+        .and_then(Value::as_str)
+        .filter(|s| !s.trim().is_empty())
 }
 
 fn handle(req: &Value, shared: &Shared, ctx: &egui::Context) -> Result<Value, String> {
@@ -88,7 +90,10 @@ fn handle(req: &Value, shared: &Shared, ctx: &egui::Context) -> Result<Value, St
         }
         "get_session" => Ok(shared.lock().unwrap().session_json()),
         "set_averaging" => {
-            let on = req.get("enabled").and_then(Value::as_bool).ok_or("missing 'enabled'")?;
+            let on = req
+                .get("enabled")
+                .and_then(Value::as_bool)
+                .ok_or("missing 'enabled'")?;
             let mut s = shared.lock().unwrap();
             s.averaging = on;
             Ok(s.session_json())
@@ -120,7 +125,10 @@ fn handle(req: &Value, shared: &Shared, ctx: &egui::Context) -> Result<Value, St
         }
         "list_saved" => {
             let s = shared.lock().unwrap();
-            let full = req.get("include_readings").and_then(Value::as_bool).unwrap_or(false);
+            let full = req
+                .get("include_readings")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
             let items: Vec<Value> = s
                 .saved
                 .iter()
@@ -152,7 +160,9 @@ fn handle(req: &Value, shared: &Shared, ctx: &egui::Context) -> Result<Value, St
             }
         }
         "export_saved" => {
-            let path = str_arg(req, "path").map(state::expand_path).unwrap_or_else(state::default_export_path);
+            let path = str_arg(req, "path")
+                .map(state::expand_path)
+                .unwrap_or_else(state::default_export_path);
             let mut s = shared.lock().unwrap();
             let written = state::export_saved(&s.saved, &path)?;
             s.set_notice(format!("Exported to {}", written.display()));
@@ -166,21 +176,40 @@ fn handle(req: &Value, shared: &Shared, ctx: &egui::Context) -> Result<Value, St
 /// Show a prompt in the GUI and block until the user takes `count` readings,
 /// cancels, or the timeout expires.
 fn request_measurement(req: &Value, shared: &Shared, ctx: &egui::Context) -> Result<Value, String> {
-    let prompt = str_arg(req, "prompt").unwrap_or("Take a measurement").to_string();
-    let count = req.get("count").and_then(Value::as_u64).unwrap_or(1).clamp(1, 100) as usize;
-    let timeout = req.get("timeout_seconds").and_then(Value::as_u64).unwrap_or(300).clamp(5, 3600);
+    let prompt = str_arg(req, "prompt")
+        .unwrap_or("Take a measurement")
+        .to_string();
+    let count = req
+        .get("count")
+        .and_then(Value::as_u64)
+        .unwrap_or(1)
+        .clamp(1, 100) as usize;
+    let timeout = req
+        .get("timeout_seconds")
+        .and_then(Value::as_u64)
+        .unwrap_or(300)
+        .clamp(5, 3600);
     let save_as = str_arg(req, "save_as").map(str::to_string);
 
     let id = {
         let mut s = shared.lock().unwrap();
-        if let Some(r) = &s.request {
-            if !r.cancelled {
-                return Err(format!("another measurement request is already active: \"{}\"", r.prompt));
-            }
+        if let Some(r) = &s.request
+            && !r.cancelled
+        {
+            return Err(format!(
+                "another measurement request is already active: \"{}\"",
+                r.prompt
+            ));
         }
         s.next_request_id += 1;
         let id = s.next_request_id;
-        s.request = Some(state::AiRequest { id, prompt: prompt.clone(), count, collected: vec![], cancelled: false });
+        s.request = Some(state::AiRequest {
+            id,
+            prompt: prompt.clone(),
+            count,
+            collected: vec![],
+            cancelled: false,
+        });
         id
     };
     ctx.request_repaint();
@@ -212,13 +241,13 @@ fn request_measurement(req: &Value, shared: &Shared, ctx: &egui::Context) -> Res
     out["prompt"] = json!(prompt);
     out["requested_count"] = json!(count);
     out["outcome"] = json!(outcome);
-    if outcome == "complete" {
-        if let Some(name) = save_as {
-            let mut s = shared.lock().unwrap();
-            s.save_readings(&name, readings);
-            s.set_notice(format!("Saved \"{name}\""));
-            out["saved_as"] = json!(name);
-        }
+    if outcome == "complete"
+        && let Some(name) = save_as
+    {
+        let mut s = shared.lock().unwrap();
+        s.save_readings(&name, readings);
+        s.set_notice(format!("Saved \"{name}\""));
+        out["saved_as"] = json!(name);
     }
     Ok(out)
 }
@@ -246,12 +275,18 @@ pub fn call(req: &Value) -> Result<Value, String> {
     let mut w = &conn;
     writeln!(w, "{req}").map_err(|e| e.to_string())?;
     let mut line = String::new();
-    BufReader::new(&conn).read_line(&mut line).map_err(|e| e.to_string())?;
-    let resp: Value = serde_json::from_str(&line).map_err(|e| format!("bad response from app: {e}"))?;
+    BufReader::new(&conn)
+        .read_line(&mut line)
+        .map_err(|e| e.to_string())?;
+    let resp: Value =
+        serde_json::from_str(&line).map_err(|e| format!("bad response from app: {e}"))?;
     if resp["ok"].as_bool() == Some(true) {
         Ok(resp["result"].clone())
     } else {
-        Err(resp["error"].as_str().unwrap_or("unknown error").to_string())
+        Err(resp["error"]
+            .as_str()
+            .unwrap_or("unknown error")
+            .to_string())
     }
 }
 
